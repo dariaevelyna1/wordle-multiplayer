@@ -1,0 +1,599 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Wordle</title>
+<style>
+  body {
+    margin: 0;
+    background: #121213;
+    color: #ffffff;
+    font-family: Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  h1 {
+    font-size: 34px;
+    letter-spacing: 5px;
+    margin: 18px 0 6px 0;
+  }
+
+  #status {
+    color: #818384;
+    font-size: 14px;
+    min-height: 20px;
+    margin-bottom: 10px;
+  }
+
+
+  .screen { display: none; }
+  .screen.on { display: block; }
+
+    #join { text-align: center; padding-top: 90px; }
+
+  input {
+    background: #1a1a1b;
+    border: 2px solid #3a3a3c;
+    border-radius: 6px;
+    color: #ffffff;
+    font-size: 17px;
+    padding: 12px;
+    width: 240px;
+    text-align: center;
+  }
+
+    button {
+    background: #538d4e;
+    border: none;
+    border-radius: 6px;
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
+    padding: 12px 26px;
+    margin: 4px;
+    cursor: pointer;
+  }
+  button:disabled { background: #3a3a3c; color: #818384; }
+  #joinError { color: #e06c6c; font-size: 14px; min-height: 20px; margin-top: 12px; }
+  #lobby { width: 420px; text-align: center; padding-top: 40px; }
+
+  #players {
+    background: #1a1a1b;
+    border: 1px solid #3a3a3c;
+    border-radius: 8px;
+    margin: 14px 0;
+    min-height: 180px;
+    text-align: left;
+  }
+  .player {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid #3a3a3c;
+    font-size: 15px;
+  }
+  .tag { font-size: 12px; font-weight: bold; padding: 3px 9px; border-radius: 10px; }
+  .tag.yes { background: #538d4e; }
+  .tag.no { background: #3a3a3c; color: #818384; }
+  .me { color: #9fd3f5; }
+
+    #game { display: none; }
+  #game.on { display: flex; gap: 34px; padding: 6px 20px 20px 20px; }
+
+  .row { display: flex; gap: 5px; margin-bottom: 5px; }
+  .tile {
+    width: 60px;
+    height: 60px;
+    border: 2px solid #3a3a3c;
+    font-size: 30px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+  }
+    .tile.typed { border-color: #818384; }
+  .tile.green { background: #538d4e; border-color: #538d4e; }
+  .tile.yellow { background: #b59f3b; border-color: #b59f3b; }
+  .tile.grey { background: #3a3a3c; border-color: #3a3a3c; }
+    #side { width: 300px; }
+  #others { display: flex; flex-wrap: wrap; gap: 14px; }
+
+    .mini h3 { font-size: 12px; color: #818384; margin: 0 0 5px 0; }
+  .mrow { display: flex; gap: 3px; margin-bottom: 3px; }
+  .mtile { width: 14px; height: 14px; background: #2a2a2c; }
+  .mtile.green { background: #538d4e; }
+  .mtile.yellow { background: #b59f3b; }
+  .mtile.grey { background: #3a3a3c; }
+    #log { margin-top: 18px; font-size: 13px; color: #818384; line-height: 1.7; }
+    #keyboard { margin-top: 16px; }
+  .krow { display: flex; justify-content: center; gap: 6px; margin-bottom: 6px; }
+  .key {
+    background: #818384;
+    border-radius: 4px;
+    min-width: 40px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: bold;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+    .key.wide { min-width: 62px; font-size: 11px; }
+  .key.green { background: #538d4e; }
+  .key.yellow { background: #b59f3b; }
+  .key.grey { background: #2a2a2c; color: #5a5a5c; }
+#overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  #overlay.on { display: flex; }
+    #card {
+    background: #1a1a1b;
+    border: 1px solid #3a3a3c;
+    border-radius: 10px;
+    padding: 26px 34px;
+    width: 330px;
+    text-align: center;
+  }
+  #theWord {
+    font-size: 30px;
+    font-weight: bold;
+    letter-spacing: 5px;
+    color: #538d4e;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+  .rank {
+    display: flex;
+    justify-content: space-between;
+    padding: 9px 4px;
+    border-bottom: 1px solid #3a3a3c;
+    font-size: 15px;
+  }
+  .rank .score { color: #818384; font-size: 13px; }
+  .rank.first { color: #ffd84d; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h1>WORDLE</h1>
+<div id="status"></div>
+
+<!-- ---------------------------------------- join screen -->
+<div id="join" class="screen on">
+  <input id="nameBox" placeholder="your name" maxlength="20">
+  <div style="margin-top:16px">
+    <button onclick="doJoin()">Join</button>
+  </div>
+  <div id="joinError"></div>
+</div>
+
+<!-- ---------------------------------------- lobby screen -->
+<div id="lobby" class="screen">
+  <div id="count" style="color:#818384;font-size:14px"></div>
+  <div id="players"></div>
+  <button id="readyBtn" onclick="pywebview.api.ready()">Ready</button>
+  <button id="beginBtn" onclick="pywebview.api.begin()">Begin round</button>
+</div>
+
+<!-- ---------------------------------------- game screen -->
+<div id="game">
+  <div>
+    <div id="board"></div>
+    <div id="keyboard"></div>
+  </div>
+  <div id="side">
+    <h3 style="font-size:12px;color:#818384;margin:0 0 8px 0">OTHER PLAYERS</h3>
+    <div id="others"></div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<!-- ---------------------------------------- leaderboard -->
+<div id="overlay">
+  <div id="card">
+    <h2>the word was</h2>
+    <div id="theWord"></div>
+    <div id="ranks"></div>
+    <div style="margin-top:20px">
+      <button onclick="backToLobby()">Back to lobby</button>
+    </div>
+  </div>
+</div>
+
+<script>
+
+var WORD_LEN = 5;
+var MAX_GUESSES = 6;
+
+var typed = "";        // the letters typed so far, not sent yet
+var myRow = 0;         // which row of my board the next result goes in
+var canType = 0;       // 1 while I am allowed to guess
+var others = {};       // name -> list of rows, each row a list of small squares
+var keyColour = {};    // letter -> the best colour that letter has had
+
+
+// ------------------------------------------------ building the board
+
+function buildBoard() {
+    var board = document.getElementById("board");
+    board.innerHTML = "";
+    for (var r = 0; r < MAX_GUESSES; r++) {
+        var row = document.createElement("div");
+        row.className = "row";
+        for (var c = 0; c < WORD_LEN; c++) {
+            var tile = document.createElement("div");
+            tile.className = "tile";
+            tile.id = "t" + r + "-" + c;      // so we can find it later
+            row.appendChild(tile);
+        }
+        board.appendChild(row);
+    }
+}
+
+
+function buildKeyboard() {
+    var rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+    var keyboard = document.getElementById("keyboard");
+    keyboard.innerHTML = "";
+
+    for (var r = 0; r < rows.length; r++) {
+        var krow = document.createElement("div");
+        krow.className = "krow";
+
+        if (r == 2) {
+            krow.appendChild(makeKey("ENTER", "wide"));
+        }
+        for (var i = 0; i < rows[r].length; i++) {
+            krow.appendChild(makeKey(rows[r][i], ""));
+        }
+        if (r == 2) {
+            krow.appendChild(makeKey("DEL", "wide"));
+        }
+        keyboard.appendChild(krow);
+    }
+}
+
+
+function makeKey(label, extra) {
+    var key = document.createElement("div");
+    key.className = "key " + extra;
+    key.textContent = label;
+    key.id = "k" + label;
+    key.onclick = function () { pressKey(label); };
+    return key;
+}
+
+
+// ------------------------------------------------ typing
+
+function pressKey(label) {
+    if (canType == 0) {
+        return;
+    }
+    if (label == "DEL") {
+        typed = typed.substring(0, typed.length - 1);
+        drawTyped();
+    }
+    else if (label == "ENTER") {
+        if (typed.length == WORD_LEN) {
+            pywebview.api.guess(typed);
+        } else {
+            showStatus("the word must be 5 letters");
+        }
+    }
+    else if (typed.length < WORD_LEN) {
+        typed = typed + label.toLowerCase();
+        drawTyped();
+    }
+}
+
+
+function drawTyped() {
+    if (myRow >= MAX_GUESSES) {
+        return;
+    }
+    for (var c = 0; c < WORD_LEN; c++) {
+        var tile = document.getElementById("t" + myRow + "-" + c);
+        if (c < typed.length) {
+            tile.textContent = typed[c];
+            tile.className = "tile typed";
+        } else {
+            tile.textContent = "";
+            tile.className = "tile";
+        }
+    }
+}
+
+
+// the real keyboard
+document.onkeydown = function (e) {
+    if (document.getElementById("join").className.indexOf("on") >= 0) {
+        if (e.key == "Enter") {
+            doJoin();
+             e.preventDefault();
+        }
+        return;
+    }
+    if (e.key == "Enter") {
+        pressKey("ENTER");
+    } else if (e.key == "Backspace") {
+        pressKey("DEL");
+    } else if (e.key.length == 1 && e.key >= "a" && e.key <= "z") {
+        pressKey(e.key);
+    } else if (e.key.length == 1 && e.key >= "A" && e.key <= "Z") {
+        pressKey(e.key.toLowerCase());
+    }
+};
+
+
+function doJoin() {
+    pywebview.api.join(document.getElementById("nameBox").value);
+}
+
+
+// ------------------------------------------------ called from python
+
+function showScreen(which) {
+    document.getElementById("join").className = "screen";
+    document.getElementById("lobby").className = "screen";
+    document.getElementById("game").className = "";
+    document.getElementById(which).className =
+        (which == "game" ? "on" : "screen on");
+}
+
+
+function showStatus(text) {
+    document.getElementById("status").textContent = text;
+}
+
+
+function showJoinError(text) {
+    document.getElementById("joinError").textContent = text;
+}
+
+
+function setReadyDone() {
+    var button = document.getElementById("readyBtn");
+    button.disabled = true;
+    button.textContent = "Ready!";
+}
+
+
+function showLobby(text, me) {
+    var box = document.getElementById("players");
+    box.innerHTML = "";
+
+    var people = text.split(",");
+    var readyCount = 0;
+    var total = 0;
+
+    for (var i = 0; i < people.length; i++) {
+        if (people[i] == "") {
+            continue;
+        }
+        total = total + 1;
+
+        var bits = people[i].split(":");
+        var name = bits[0];
+        var isReady = (bits[1] == "1");
+        if (isReady) {
+            readyCount = readyCount + 1;
+        }
+
+        var row = document.createElement("div");
+        row.className = "player";
+
+        var who = document.createElement("span");
+        if (name == me) {
+            who.textContent = name + "  (you)";
+            who.className = "me";
+        } else {
+            who.textContent = name;
+        }
+
+        var tag = document.createElement("span");
+        if (isReady) {
+            tag.className = "tag yes";
+            tag.textContent = "ready";
+        } else {
+            tag.className = "tag no";
+            tag.textContent = "waiting";
+        }
+
+        row.appendChild(who);
+        row.appendChild(tag);
+        box.appendChild(row);
+    }
+
+    document.getElementById("count").textContent =
+        total + " in the lobby, " + readyCount + " ready";
+}
+
+
+// python sends the other players as one text, like   bob,eve
+function setPlayers(text) {
+    var box = document.getElementById("others");
+    box.innerHTML = "";
+    others = {};
+
+    var names = text.split(",");
+    for (var i = 0; i < names.length; i++) {
+        if (names[i] == "") {
+            continue;
+        }
+        var name = names[i];
+
+        var mini = document.createElement("div");
+        mini.className = "mini";
+
+        var title = document.createElement("h3");
+        title.textContent = name;
+        mini.appendChild(title);
+
+        var rows = [];
+        for (var r = 0; r < MAX_GUESSES; r++) {
+            var mrow = document.createElement("div");
+            mrow.className = "mrow";
+            var squares = [];
+            for (var c = 0; c < WORD_LEN; c++) {
+                var square = document.createElement("div");
+                square.className = "mtile";
+                mrow.appendChild(square);
+                squares.push(square);
+            }
+            mini.appendChild(mrow);
+            rows.push(squares);
+        }
+
+        box.appendChild(mini);
+        others[name] = rows;
+    }
+}
+
+
+function startRound() {
+    typed = "";
+    myRow = 0;
+    canType = 1;
+    keyColour = {};
+    buildBoard();
+    buildKeyboard();
+    document.getElementById("log").innerHTML = "";
+    document.getElementById("overlay").className = "";
+}
+
+
+function setWatching() {
+    canType = 0;
+}
+
+
+// turns one pattern letter into a colour name
+function colourOf(letter) {
+    if (letter == "G") {
+        return "green";
+    }
+    if (letter == "Y") {
+        return "yellow";
+    }
+    return "grey";
+}
+
+
+function paintMyRow(row, word, pattern) {
+    for (var c = 0; c < WORD_LEN; c++) {
+        var colour = colourOf(pattern[c]);
+        var tile = document.getElementById("t" + row + "-" + c);
+        tile.textContent = word[c];
+        tile.className = "tile " + colour;
+        paintKey(word[c], colour);
+    }
+    myRow = row + 1;
+    typed = "";
+    drawTyped();
+}
+
+
+// green beats yellow beats grey, so a key never goes backwards
+function colourValue(colour) {
+    if (colour == "green") {
+        return 3;
+    }
+    if (colour == "yellow") {
+        return 2;
+    }
+    return 1;
+}
+
+
+function paintKey(letter, colour) {
+    var key = document.getElementById("k" + letter);
+    if (key == null) {
+        return;
+    }
+    var old = keyColour[letter];
+    if (old != undefined && colourValue(old) >= colourValue(colour)) {
+        return;
+    }
+    keyColour[letter] = colour;
+    key.className = "key " + colour;
+}
+
+
+function paintOtherRow(name, row, pattern) {
+    var rows = others[name];
+    if (rows == undefined || row >= MAX_GUESSES) {
+        return;
+    }
+    for (var c = 0; c < WORD_LEN; c++) {
+        rows[row][c].className = "mtile " + colourOf(pattern[c]);
+    }
+}
+
+
+function addMessage(text) {
+    var log = document.getElementById("log");
+    var line = document.createElement("div");
+    line.textContent = text;
+    log.appendChild(line);
+}
+
+
+function startLeaderboard(word) {
+    canType = 0;
+    document.getElementById("theWord").textContent = word;
+    document.getElementById("ranks").innerHTML = "";
+    document.getElementById("overlay").className = "on";
+}
+
+
+function addRank(place, name, guesses, seconds) {
+    var line = document.createElement("div");
+    if (place == "1") {
+        line.className = "rank first";
+    } else {
+        line.className = "rank";
+    }
+
+    var who = document.createElement("span");
+    who.textContent = place + ".  " + name;
+
+    var score = document.createElement("span");
+    score.className = "score";
+    if (guesses == "-") {
+        score.textContent = "did not solve";
+    } else {
+        score.textContent = guesses + " guesses, " + seconds + "s";
+    }
+
+    line.appendChild(who);
+    line.appendChild(score);
+    document.getElementById("ranks").appendChild(line);
+}
+
+
+function backToLobby() {
+    document.getElementById("overlay").className = "";
+    showScreen("lobby");
+    var button = document.getElementById("readyBtn");
+    button.disabled = false;
+    button.textContent = "Ready";
+}
+
+
+buildBoard();
+buildKeyboard();
+
+</script>
+</body>
+</html>
